@@ -1,0 +1,42 @@
+# ─── Docker Compose ──────────────────────────────────────────────────────────
+#
+# Local development stack. Run with: docker compose up -d
+#
+# DECISION: Compose for local dev, Kubernetes for production.
+# This file demonstrates how Redis would be integrated for:
+#   - Distributed rate limiting (shared state across instances)
+#   - Cache layer (replacing in-memory CacheService)
+#   - Session store (if switching from stateless JWT)
+#   - Pub/Sub for SSE fan-out across instances
+# ──────────────────────────────────────────────────────────────────────────────
+
+services:
+  api:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - REDIS_URL=redis://redis:6379
+    env_file:
+      - .env
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    volumes:
+      - redis-data:/data
+
+volumes:
+  redis-data:
